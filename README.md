@@ -47,7 +47,15 @@ To get test images, `python generate_samples.py` saves one MNIST example of each
 
 ## Results
 
-A CNN of this size typically reaches about **99% accuracy** on the MNIST test set. Expect lower accuracy on your own handwriting, especially for thin strokes or several digits in one image.
+Measured by CI on the untouched 10,000-image MNIST test set ([run #1](https://github.com/keshav2811/Digit-Recognizer/actions/runs/49132905684)):
+
+| Metric | Value |
+|---|---|
+| Test accuracy | **98.81%** |
+| Test loss | 0.0413 |
+| Epochs (early stopping) | 11 |
+
+The trained model (`digit_recognizer_model.keras`) and the training curves can be downloaded from the run's **Artifacts**. Expect lower accuracy on your own handwriting, especially for thin strokes or several digits in one image.
 
 ## Tests and CI
 
