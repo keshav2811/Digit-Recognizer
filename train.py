@@ -1,69 +1,91 @@
 import os
+
+import matplotlib.pyplot as plt
+import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, models
 from tensorflow.keras.datasets import mnist
-import matplotlib.pyplot as plt
 
-def train_digit_model():
-    print("Loading MNIST dataset...")
-    (x_train, y_train), (x_test, y_test) = mnist.load_data()
+SEED = 42
+MODEL_PATH = os.path.join("models", "digit_recognizer_model.keras")
 
-    # Normalize pixel values to be between 0 and 1
-    x_train, x_test = x_train / 255.0, x_test / 255.0
 
-    # Reshape images to have a single color channel (28, 28, 1)
-    x_train = x_train.reshape(-1, 28, 28, 1)
-    x_test = x_test.reshape(-1, 28, 28, 1)
-
-    print("Building CNN architecture...")
-    model = models.Sequential([
-        layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
-        layers.MaxPooling2D((2, 2)),
-        layers.Conv2D(64, (3, 3), activation='relu'),
-        layers.MaxPooling2D((2, 2)),
+def build_model() -> tf.keras.Model:
+    return models.Sequential([
+        layers.Input(shape=(28, 28, 1)),
+        # Light augmentation: real uploads are never perfectly centred or upright.
+        layers.RandomRotation(0.08, seed=SEED),
+        layers.RandomTranslation(0.1, 0.1, seed=SEED),
+        layers.RandomZoom(0.1, seed=SEED),
+        layers.Conv2D(32, 3, activation="relu"),
+        layers.BatchNormalization(),
+        layers.MaxPooling2D(),
+        layers.Conv2D(64, 3, activation="relu"),
+        layers.BatchNormalization(),
+        layers.MaxPooling2D(),
         layers.Flatten(),
-        layers.Dense(64, activation='relu'),
-        layers.Dense(10, activation='softmax')
+        layers.Dropout(0.3),
+        layers.Dense(128, activation="relu"),
+        layers.Dropout(0.3),
+        layers.Dense(10, activation="softmax"),
     ])
 
-    model.compile(optimizer='adam',
-                  loss='sparse_categorical_crossentropy',
-                  metrics=['accuracy'])
 
-    print("Starting training (20 epochs)...")
-    history = model.fit(x_train, y_train, epochs=20, 
-                        validation_data=(x_test, y_test))
+def train_digit_model():
+    tf.keras.utils.set_random_seed(SEED)
 
-    # Evaluate the model
+    print("Loading MNIST dataset...")
+    (x_train, y_train), (x_test, y_test) = mnist.load_data()
+    x_train = (x_train / 255.0).astype("float32")[..., None]
+    x_test = (x_test / 255.0).astype("float32")[..., None]
+
+    # Hold out a validation set from TRAINING data. The previous version used
+    # the test set as validation_data, so the reported "test accuracy" had
+    # already been looked at during training.
+    rng = np.random.default_rng(SEED)
+    idx = rng.permutation(len(x_train))
+    val_idx, tr_idx = idx[:6000], idx[6000:]
+    x_val, y_val = x_train[val_idx], y_train[val_idx]
+    x_tr, y_tr = x_train[tr_idx], y_train[tr_idx]
+
+    model = build_model()
+    model.compile(optimizer="adam",
+                  loss="sparse_categorical_crossentropy",
+                  metrics=["accuracy"])
+
+    callbacks = [
+        tf.keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=3,
+                                         restore_best_weights=True),
+        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2),
+    ]
+
+    print("Training (up to 20 epochs, early stopping on validation accuracy)...")
+    history = model.fit(x_tr, y_tr, epochs=20, batch_size=128,
+                        validation_data=(x_val, y_val), callbacks=callbacks)
+
+    # Touch the test set exactly once, at the end.
     test_loss, test_acc = model.evaluate(x_test, y_test, verbose=2)
-    print(f"\nFinal Test Accuracy: {test_acc:.4f}")
+    print(f"\nFinal test accuracy (untouched test set): {test_acc:.4f}")
 
-    # Save the model
-    save_dir = 'models'
-    if not os.path.exists(save_dir):
-        os.makedirs(save_dir)
-    
-    model_path = os.path.join(save_dir, 'digit_recognizer_model.h5')
-    model.save(model_path)
-    print(f"Model saved successfully to {model_path}")
+    os.makedirs("models", exist_ok=True)
+    model.save(MODEL_PATH)
+    print(f"Model saved to {MODEL_PATH}")
 
-    # Plot accuracy and loss
     plt.figure(figsize=(12, 4))
     plt.subplot(1, 2, 1)
-    plt.plot(history.history['accuracy'], label='Accuracy')
-    plt.plot(history.history['val_accuracy'], label='Val Accuracy')
-    plt.title('Accuracy over Epochs')
+    plt.plot(history.history["accuracy"], label="train")
+    plt.plot(history.history["val_accuracy"], label="validation")
+    plt.title("Accuracy")
     plt.legend()
-
     plt.subplot(1, 2, 2)
-    plt.plot(history.history['loss'], label='Loss')
-    plt.plot(history.history['val_loss'], label='Val Loss')
-    plt.title('Loss over Epochs')
+    plt.plot(history.history["loss"], label="train")
+    plt.plot(history.history["val_loss"], label="validation")
+    plt.title("Loss")
     plt.legend()
-    
-    # Save the plot
-    plt.savefig('training_metrics.png')
+    plt.tight_layout()
+    plt.savefig("training_metrics.png")
     print("Training plots saved as 'training_metrics.png'")
+
 
 if __name__ == "__main__":
     train_digit_model()

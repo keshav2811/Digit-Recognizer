@@ -1,63 +1,65 @@
 # Handwritten Digit Recognizer
 
-This project uses a Convolutional Neural Network (CNN) built with TensorFlow and Keras to recognize handwritten digits (0-9).
+A convolutional neural network (CNN) built with TensorFlow/Keras that recognizes handwritten digits (0-9), with a Streamlit app for predictions on uploaded images.
 
-## Project Overview
+## Project overview
 
-- **Dataset:** MNIST (Modified National Institute of Standards and Technology) dataset containing 70,000 grayscale images of digits (28x28 pixels).
-- **Architecture:** Convolutional Neural Network (CNN) with:
-    - 2 Convolutional layers
-    - 2 Max-pooling layers
-    - Flattening and Dense layers for classification.
-- **Frontend:** Streamlit web application for real-time inference on uploaded images.
+- **Dataset:** MNIST, 70,000 grayscale 28×28 images (60,000 train / 10,000 test).
+- **Model:** two Conv → BatchNorm → MaxPool blocks, dropout, and a dense classifier, trained with light augmentation (rotation, shift, zoom) so it copes with digits that aren't perfectly centred.
+- **Evaluation:** 6,000 training images are held out for validation and early stopping. The 10,000-image test set is used **once**, at the end.
+- **Frontend:** a Streamlit app that converts any upload to MNIST format before predicting, and shows the 28×28 image the model actually sees.
 
-## Setup Instructions
+## Why the app preprocesses uploads
 
-### 1. Installation
+MNIST digits are white on black, scaled to fit a 20×20 box and centred by centre of mass. Simply resizing a phone photo to 28×28 gives the model something it has never seen, which is the usual reason an MNIST model that scores ~99% fails on real uploads. `preprocess.py` therefore:
 
-Ensure you have Python 3.8+ installed. It is recommended to use a virtual environment.
+1. inverts the image **only if** the background is light (earlier versions always inverted, which broke white-on-black images such as the bundled samples),
+2. removes faint background noise,
+3. crops to the digit,
+4. scales the longer side to 20 px,
+5. centres it by centre of mass in a 28×28 frame.
+
+## Setup
 
 ```bash
-# Create a virtual environment
 python -m venv venv
-
-# Activate it (Windows)
-venv\Scripts\activate
-# Activate it (Linux/Mac)
-# source venv/bin/activate
-
-# Install dependencies
+# Windows: venv\Scripts\activate   |   Linux/Mac: source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Training the Model
-
-Before running the app, you must train the neural network:
+## Train
 
 ```bash
 python train.py
 ```
-This will:
-- Download the MNIST dataset.
-- Train the model for 5 epochs.
-- Save the model to `models/digit_recognizer_model.h5`.
-- Save a training plot as `training_metrics.png`.
 
-### 3. Launching the App
+This downloads MNIST, trains for up to 20 epochs with early stopping, prints the final test accuracy, saves the model to `models/digit_recognizer_model.keras` and the curves to `training_metrics.png`.
 
-Once trained, start the Streamlit web interface:
+## Run the app
 
 ```bash
 streamlit run app.py
 ```
-Upload any image (JPG/PNG) containing a single handwritten digit to see the results.
 
-## Model Performance
+To get test images, `python generate_samples.py` saves one MNIST example of each digit to `sample_images/`.
 
-The CNN architecture typically achieves **~99% accuracy** on the MNIST test set after just a few epochs of training.
+## Results
 
-## Future Improvements
+A CNN of this size typically reaches about **99% accuracy** on the MNIST test set. Expect lower accuracy on your own handwriting, especially for thin strokes or several digits in one image.
 
-- Add a drawing canvas for users to sketch digits directly.
-- Deploy the model as a REST API using FastAPI.
-- Implement more advanced architectures (e.g., ResNet or Transformers).
+## Project structure
+
+```text
+Digit-Recognizer/
+├── app.py               # Streamlit app
+├── preprocess.py        # upload → MNIST-format 28×28 input
+├── train.py             # training + evaluation
+├── generate_samples.py  # saves sample digits from the MNIST test set
+└── requirements.txt
+```
+
+## Future improvements
+
+- Add a drawing canvas so users can sketch digits directly.
+- Serve the model as a REST API (FastAPI).
+- Segment and read multi-digit numbers.
