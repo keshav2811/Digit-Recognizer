@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+models/
+results.json
+training_metrics.png
+sample_images/

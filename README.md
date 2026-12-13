@@ -1,5 +1,7 @@
 # Handwritten Digit Recognizer
 
+[![CI](https://github.com/keshav2811/Digit-Recognizer/actions/workflows/ci.yml/badge.svg)](https://github.com/keshav2811/Digit-Recognizer/actions/workflows/ci.yml)
+
 A convolutional neural network (CNN) built with TensorFlow/Keras that recognizes handwritten digits (0-9), with a Streamlit app for predictions on uploaded images.
 
 ## Project overview
@@ -33,7 +35,7 @@ pip install -r requirements.txt
 python train.py
 ```
 
-This downloads MNIST, trains for up to 20 epochs with early stopping, prints the final test accuracy, saves the model to `models/digit_recognizer_model.keras` and the curves to `training_metrics.png`.
+This downloads MNIST, trains for up to 20 epochs (`--epochs N` to change) with early stopping, prints the final test accuracy, writes it to `results.json`, saves the model to `models/digit_recognizer_model.keras` and the curves to `training_metrics.png`.
 
 ## Run the app
 
@@ -47,6 +49,17 @@ To get test images, `python generate_samples.py` saves one MNIST example of each
 
 A CNN of this size typically reaches about **99% accuracy** on the MNIST test set. Expect lower accuracy on your own handwriting, especially for thin strokes or several digits in one image.
 
+## Tests and CI
+
+```bash
+pip install pytest
+pytest -v
+```
+
+The tests check that uploads come out as MNIST-style 28×28 inputs (inverted only when needed, scaled to 20 px, centred) and that the model builds, trains, saves and reloads.
+
+On every push, GitHub Actions runs the tests and then **trains the model on the real MNIST dataset**, publishes the measured test accuracy in the run summary, and uploads the trained model as an artifact.
+
 ## Project structure
 
 ```text
@@ -55,6 +68,8 @@ Digit-Recognizer/
 ├── preprocess.py        # upload → MNIST-format 28×28 input
 ├── train.py             # training + evaluation
 ├── generate_samples.py  # saves sample digits from the MNIST test set
+├── tests/               # pytest suite
+├── .github/workflows/   # CI: tests + training on MNIST
 └── requirements.txt
 ```
 

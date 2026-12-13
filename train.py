@@ -1,3 +1,5 @@
+import argparse
+import json
 import os
 
 import matplotlib.pyplot as plt
@@ -31,7 +33,7 @@ def build_model() -> tf.keras.Model:
     ])
 
 
-def train_digit_model():
+def train_digit_model(epochs: int = 20):
     tf.keras.utils.set_random_seed(SEED)
 
     print("Loading MNIST dataset...")
@@ -59,13 +61,18 @@ def train_digit_model():
         tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2),
     ]
 
-    print("Training (up to 20 epochs, early stopping on validation accuracy)...")
-    history = model.fit(x_tr, y_tr, epochs=20, batch_size=128,
+    print(f"Training (up to {epochs} epochs, early stopping on validation accuracy)...")
+    history = model.fit(x_tr, y_tr, epochs=epochs, batch_size=128,
                         validation_data=(x_val, y_val), callbacks=callbacks)
 
     # Touch the test set exactly once, at the end.
     test_loss, test_acc = model.evaluate(x_test, y_test, verbose=2)
     print(f"\nFinal test accuracy (untouched test set): {test_acc:.4f}")
+
+    with open("results.json", "w") as f:
+        json.dump({"test_accuracy": round(float(test_acc), 4),
+                   "test_loss": round(float(test_loss), 4),
+                   "epochs_run": len(history.history["loss"])}, f, indent=2)
 
     os.makedirs("models", exist_ok=True)
     model.save(MODEL_PATH)
@@ -88,4 +95,6 @@ def train_digit_model():
 
 
 if __name__ == "__main__":
-    train_digit_model()
+    parser = argparse.ArgumentParser(description="Train the MNIST digit recognizer")
+    parser.add_argument("--epochs", type=int, default=20)
+    train_digit_model(parser.parse_args().epochs)
